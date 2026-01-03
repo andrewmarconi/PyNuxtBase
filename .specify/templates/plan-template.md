@@ -31,7 +31,18 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+**Verify compliance with PyNuxtBase Constitution (.specify/memory/constitution.md):**
+
+- [ ] **Latest Stable Versions**: Using current versions from official sources (not model knowledge)
+- [ ] **Strict Type Safety**: TypeScript strictest config + Python type hints with mypy
+- [ ] **Modern Full-Stack Architecture**: Nuxt 4 + Vue 3 + FastAPI/Django hybrid
+- [ ] **JWT Authentication**: Token-based auth with refresh tokens (if auth-related feature)
+- [ ] **UUID Primary Keys**: All new models use UUID primary keys (if database-related feature)
+- [ ] **Tailwind CSS-Only**: No tailwind.config.ts, CSS-only configuration (if frontend-related feature)
+- [ ] **No TDD Required**: Tests not mandatory before implementation (but encouraged)
+- [ ] **Repository Structure**: Code in src/frontend/ or src/backend/ as appropriate
+- [ ] **Python Environment**: Using uv (not pip/venv/poetry directly)
+- [ ] **Code Quality**: ESLint/Prettier (frontend), Black/flake8/isort/mypy (backend)
 
 ## Project Structure
 
