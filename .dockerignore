@@ -1,0 +1,63 @@
+# PyNuxtBase .dockerignore
+# Exclude unnecessary files from Docker build context
+
+# Node.js
+node_modules/
+npm-debug.log
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+*.egg-info/
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+*.log.*
+
+# Operating System
+.DS_Store
+Thumbs.db
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Documentation (not needed in container)
+README.md
+docs/
+*.md
+
+# CI/CD
+.github/
+
+# Test files
+tests/
+*.test.js
+*.spec.js
+
+# Development files
+docker-compose.yml
+docker-compose.override.yml
+Dockerfile.dev
+
+# Misc
+*.tmp
+*.bak
+.cache/

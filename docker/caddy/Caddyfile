@@ -1,0 +1,34 @@
+# PyNuxtBase Caddy Configuration
+# Development configuration - update for production
+
+{
+    # Global options
+    auto_https off  # Disable auto HTTPS for local development
+}
+
+# Main site configuration
+:80 {
+    # Django Admin - session-based auth
+    handle /cp/* {
+        reverse_proxy localhost:8000
+    }
+
+    # FastAPI endpoints - JWT auth
+    handle /api/* {
+        reverse_proxy localhost:8000
+    }
+
+    # Nuxt frontend - SSR + static
+    handle /* {
+        reverse_proxy localhost:3000
+    }
+
+    # Enable compression
+    encode gzip
+
+    # Logging
+    log {
+        output file /var/log/caddy/access.log
+        format json
+    }
+}
