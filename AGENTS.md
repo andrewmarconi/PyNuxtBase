@@ -99,6 +99,8 @@ npm run lint:fix
 ## Active Technologies
 - Python 3.12 (per constitution - latest stable) + Django ORM 6.x, FastAPI 0.115+, Pydantic 2.x, PyJWT 3.x, python-jose, passlib (004-auth-system)
 - PostgreSQL 17 (shared database with Django ORM) (004-auth-system)
+- TypeScript 5.7+ (per constitution - latest stable) + Nuxt 4.x, Vue 3 (Composition API), Tailwind CSS 4.x, Pinia, Zod (005-frontend-foundation)
+- Local state (Pinia), API responses (server-side caching) (005-frontend-foundation)
 
 ## Recent Changes
 - 004-auth-system: Added Python 3.12 (per constitution - latest stable) + Django ORM 6.x, FastAPI 0.115+, Pydantic 2.x, PyJWT 3.x, python-jose, passlib
