@@ -1,6 +1,6 @@
 """
 API routers for different resource endpoints.
 """
-from app.api.routers import users
+from app.api.routers import auth, users
 
-__all__ = ["users"]
+__all__ = ["auth", "users"]

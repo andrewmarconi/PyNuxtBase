@@ -16,6 +16,11 @@ alembic>=1.13,<2.0
 # Environment
 python-dotenv>=1.0.0
 
+# Authentication
+PyJWT>=2.9.0
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
+
 # Development
 pytest>=8.3,<9.0
 pytest-django>=4.9,<5.0

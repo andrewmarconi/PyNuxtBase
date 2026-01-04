@@ -1,0 +1,499 @@
+openapi: 3.1.0
+info:
+  title: PyNuxtBase Authentication API
+  description: |
+    Authentication endpoints for user registration, login, token management, and password reset.
+
+    This API implements JWT-based authentication with refresh tokens following the PyNuxtBase constitution.
+
+    **Base URL**: `/api/v1/auth`
+  version: 1.0.0
+  contact:
+    name: PyNuxtBase Development Team
+
+servers:
+  - url: http://localhost:8000/api/v1/auth
+    description: Development server
+  - url: https://api.pynuxtbase.com/api/v1/auth
+    description: Production server
+
+tags:
+  - name: authentication
+    description: User authentication and session management
+  - name: password
+    description: Password reset and change operations
+
+paths:
+  /register:
+    post:
+      tags:
+        - authentication
+      summary: Register new user
+      description: Create a new user account with username, email, and password.
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistration'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Username or email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /login:
+    post:
+      tags:
+        - authentication
+      summary: User login
+      description: Authenticate user with username/email and password. Returns access and refresh tokens.
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserLogin'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                description: httpOnly refresh token cookie
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /refresh:
+    post:
+      tags:
+        - authentication
+      summary: Refresh access token
+      description: Use refresh token to obtain a new access token without re-authentication.
+      operationId: refreshToken
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefreshResponse'
+        '401':
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /logout:
+    post:
+      tags:
+        - authentication
+      summary: User logout
+      description: Invalidate current session and refresh token.
+      operationId: logoutUser
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                    example: "Successfully logged out"
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /me:
+    get:
+      tags:
+        - authentication
+      summary: Get current user
+      description: Returns information about the currently authenticated user.
+      operationId: getCurrentUser
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current user information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      tags:
+        - authentication
+      summary: Update current user
+      description: Update profile information for the authenticated user.
+      operationId: updateCurrentUser
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /password/reset/request:
+    post:
+      tags:
+        - password
+      summary: Request password reset
+      description: Send password reset email to the user's registered email address.
+      operationId: requestPasswordReset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+                  description: Registered email address
+      responses:
+        '200':
+          description: Password reset email sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                    example: "If an account exists, a password reset email has been sent."
+        '400':
+          description: Invalid email format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /password/reset/confirm:
+    post:
+      tags:
+        - password
+      summary: Confirm password reset
+      description: Reset password using the token sent to user's email.
+      operationId: confirmPasswordReset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+      responses:
+        '200':
+          description: Password reset successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                    example: "Password has been reset successfully."
+        '400':
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /password/change:
+    post:
+      tags:
+        - password
+      summary: Change password
+      description: Change password for authenticated user. Invalidates all existing sessions.
+      operationId: changePassword
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+      responses:
+        '200':
+          description: Password changed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                    example: "Password changed successfully. All sessions have been invalidated."
+        '400':
+          description: Validation error or incorrect current password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    UserRegistration:
+      type: object
+      required:
+        - username
+        - email
+        - name
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+          pattern: '^[\w.@+-]+$'
+          description: Unique login username
+          example: "johndoe"
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: User email address
+          example: "john@example.com"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: User's full name
+          example: "John Doe"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          description: User password (min 8 characters)
+          example: "SecureP@ss123"
+
+    UserLogin:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          description: Username or email address
+          example: "johndoe"
+        password:
+          type: string
+          format: password
+          description: User password
+          example: "SecureP@ss123"
+
+    AuthResponse:
+      type: object
+      description: Authentication response with tokens
+      properties:
+        access_token:
+          type: string
+          description: JWT access token (short-lived)
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        token_type:
+          type: string
+          example: "bearer"
+        expires_in:
+          type: integer
+          description: Access token expiry in seconds (900 = 15 minutes)
+          example: 900
+        user:
+          $ref: '#/components/schemas/UserResponse'
+
+    TokenRefreshResponse:
+      type: object
+      description: Token refresh response
+      properties:
+        access_token:
+          type: string
+          description: New JWT access token
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        token_type:
+          type: string
+          example: "bearer"
+        expires_in:
+          type: integer
+          description: Access token expiry in seconds
+          example: 900
+
+    UserResponse:
+      type: object
+      description: User information response
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique user identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        username:
+          type: string
+          description: Login username
+          example: "johndoe"
+        email:
+          type: string
+          format: email
+          description: User email
+          example: "john@example.com"
+        name:
+          type: string
+          description: User's full name
+          example: "John Doe"
+        role:
+          type: string
+          enum: [admin, staff, user]
+          description: User role derived from permissions
+          example: "user"
+        is_active:
+          type: boolean
+          description: Whether account is active
+          example: true
+        created_at:
+          type: string
+          format: date-time
+          description: Account creation timestamp
+          example: "2026-01-04T10:00:00Z"
+
+    UserUpdate:
+      type: object
+      description: User update request
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: User's full name
+          example: "John Smith"
+        avatar:
+          type: string
+          format: uri
+          maxLength: 200
+          nullable: true
+          description: URL to user avatar
+          example: "https://api.dicebear.com/7.x/avataaars/svg?seed=john"
+
+    PasswordResetConfirm:
+      type: object
+      required:
+        - token
+        - new_password
+      properties:
+        token:
+          type: string
+          format: uuid
+          description: Password reset token from email
+          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+          description: New password
+          example: "NewSecureP@ss456"
+
+    PasswordChange:
+      type: object
+      required:
+        - current_password
+        - new_password
+      properties:
+        current_password:
+          type: string
+          format: password
+          description: Current password
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+          description: New password
+          example: "NewSecureP@ss456"
+
+    Error:
+      type: object
+      description: Error response
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Human-readable error message
+          example: "Invalid username or password"
+        error_code:
+          type: string
+          description: Machine-readable error code
+          example: "AUTH_INVALID_CREDENTIALS"
+        field_errors:
+          type: object
+          description: Field-specific validation errors
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            password: ["Password must be at least 8 characters."]
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token obtained from login endpoint
+
+security:
+  - BearerAuth: []
