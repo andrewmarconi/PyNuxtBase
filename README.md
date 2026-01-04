@@ -177,12 +177,74 @@ npm run build
 npm run preview
 
 # Type check
-npm run type-check
+npm run typecheck
 
-# Lint and format
+# Lint and fix
 npm run lint
-npm run format
+npm run lint:fix
 ```
+
+### Frontend Project Structure
+
+```
+src/frontend/
+├── app/
+│   ├── assets/           # Global styles (main.css with Tailwind)
+│   ├── components/       # Vue components
+│   │   └── ui/          # Design system UI components
+│   ├── composables/      # Composition API functions (auto-imported)
+│   ├── constants/        # App constants (API endpoints, etc.)
+│   ├── layouts/          # Nuxt layouts
+│   ├── middleware/       # Route middleware
+│   ├── pages/            # Nuxt pages (file-based routing)
+│   ├── store/            # Pinia stores
+│   └── types/            # TypeScript type definitions
+├── public/               # Static assets (favicon, etc.)
+├── nuxt.config.ts        # Nuxt configuration
+├── package.json
+├── tsconfig.json
+└── eslint.config.mjs
+```
+
+### Design System
+
+The frontend includes a comprehensive design system with:
+
+- **UI Components** (`app/components/ui/`):
+  - `Button.vue` - Primary, secondary, outline, ghost, danger variants
+  - `Input.vue` - Form inputs with validation states
+  - `Select.vue` - Searchable dropdown component
+  - `Modal.vue` - Dialog with teleport
+  - `Card.vue` - Content containers with hoverable variant
+  - `Toast.vue` - Notification toasts (success, error, warning, info)
+  - `Loading.vue` - Spinners and skeleton loaders
+  - `ErrorState.vue` - Error display with retry button
+  - `BackToTop.vue` - Scroll-to-top button
+  - `OfflineIndicator.vue` - Network status indicator
+
+- **Design Tokens** (`app/assets/main.css`):
+  - CSS custom properties for colors, spacing, shadows, transitions
+  - Consistent color palette (primary, neutral, success, warning, error)
+  - Design token interfaces in `app/types/design-system.ts`
+
+- **Composables** (`app/composables/`):
+  - `useNavigation` - Route utilities, online/offline detection
+  - `useNotifications` - Toast notification queue management
+  - `useFormPreservation` - Form state preservation across navigation
+
+- **State Management** (`app/store/`):
+  - `auth.ts` - Authentication state with JWT token management
+
+### API Integration
+
+All API calls use composables from `app/composables/api/`:
+
+- `base.ts` - Core API client with auth interceptor
+- `useAuth.ts` - Authentication operations (login, logout, token refresh)
+- `useUsers.ts` - User CRUD operations
+- `useFetch.ts` - Wrapper around Nuxt useFetch with auth
+
+API endpoints are configured in `app/constants/index.ts`
 
 ### Database Access
 
@@ -213,10 +275,10 @@ This project follows the [PyNuxtBase Constitution](.specify/memory/constitution.
 - mypy (static typing)
 
 **TypeScript/Vue:**
-- ESLint + Prettier
+- ESLint (linting)
 - Strictest TypeScript configuration
-- Vue TSC for type checking
-- Husky pre-commit hooks
+- nuxt typecheck (Vue type checking)
+- Prettier (formatting)
 
 ### Conventional Commits
 
@@ -245,6 +307,7 @@ test: add integration tests for auth flow
 - TypeScript (strictest mode)
 - Tailwind CSS 4.x (CSS-only config)
 - Pinia (state management)
+- Nuxt UI (component library)
 - Zod (runtime validation)
 
 **Backend:**

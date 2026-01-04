@@ -35,9 +35,9 @@
 - Django migrations
 - User model registration in Django admin
 
-## Phase 3: Authentication System (P1 - Critical)
+## [Done]Phase 3: Authentication System (P1 - Critical)
 
-### Feature 3.1: JWT Authentication
+### [Done] Feature 3.1: JWT Authentication
 
 - JWT token generation (access: 15min, refresh: 7days)
 - Login endpoint (POST /api/v1/auth/login)
@@ -46,7 +46,7 @@
 - FastAPI authentication dependencies
 - httpOnly cookie handling
 
-### Feature 3.2: Password Management
+### [Done] Feature 3.2: Password Management
 
 - Password reset flow
 - Email verification flow

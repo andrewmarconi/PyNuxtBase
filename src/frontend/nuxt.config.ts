@@ -5,6 +5,7 @@ export default defineNuxtConfig({
   debug: true,
 
   modules: [
+    '@pinia/nuxt',
     '@nuxt/ui',
   ],
 
@@ -20,13 +21,24 @@ export default defineNuxtConfig({
 
   typescript: {
     strict: true,
-    typeCheck: true,
+    typeCheck: false,
   },
 
   app: {
+    pageTransition: { name: 'page', mode: 'out-in' },
     head: {
       charset: 'utf-8',
       viewport: 'width=device-width, initial-scale=1',
+      title: 'PyNuxtBase',
+      titleTemplate: '%s | PyNuxtBase',
+      meta: [
+        { name: 'description', content: 'PyNuxtBase - A full-stack foundation with Nuxt 4.x frontend, FastAPI/Django backend, and modern authentication' },
+        { name: 'theme-color', content: '#0284c7' },
+      ],
+      link: [
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      ],
     }
   },
 
