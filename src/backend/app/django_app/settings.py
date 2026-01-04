@@ -35,7 +35,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.admin',
-    'app.django_app.apps.users',  # Users app with full path
+    'app.django_app.apps.users',
+    'app.django_app.apps.auth',
 ]
 
 # Custom user model

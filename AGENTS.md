@@ -95,3 +95,10 @@ npm run lint:fix
 - Type safety first (strict typing in both Python and TypeScript)
 - Tailwind CSS-only configuration (no tailwind.config.ts)
 - TDD not required, but maintain 70%+ code coverage
+
+## Active Technologies
+- Python 3.12 (per constitution - latest stable) + Django ORM 6.x, FastAPI 0.115+, Pydantic 2.x, PyJWT 3.x, python-jose, passlib (004-auth-system)
+- PostgreSQL 17 (shared database with Django ORM) (004-auth-system)
+
+## Recent Changes
+- 004-auth-system: Added Python 3.12 (per constitution - latest stable) + Django ORM 6.x, FastAPI 0.115+, Pydantic 2.x, PyJWT 3.x, python-jose, passlib
