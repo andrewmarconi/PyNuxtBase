@@ -1,0 +1,157 @@
+# Database Schema Contract
+
+Feature: 002-database-foundation
+Date: 2026-01-02
+Purpose: Database schema definition for User and Role models with base model
+
+Version:
+  schema_version: "1.0.0"
+  django_version: "latest stable (5.x+)"
+  postgresql_version: "17"
+
+Tables:
+  users_user:
+    purpose: Stores user account information for authentication and authorization
+    columns:
+      id:
+        type: uuid
+        constraints: PRIMARY KEY, NOT NULL
+        description: Unique user identifier (UUID v4)
+      name:
+        type: varchar(255)
+        constraints: NOT NULL
+        description: Display name of user
+      email:
+        type: varchar(255)
+        constraints: UNIQUE, NOT NULL
+        description: User's email address
+      username:
+        type: varchar(150)
+        constraints: UNIQUE, NOT NULL
+        description: Login username
+      avatar_url:
+        type: varchar(512)
+        constraints: NULL
+        description: URL to user's profile avatar image
+      created_at:
+        type: timestamp with time zone
+        constraints: NOT NULL, DEFAULT NOW()
+        description: Timestamp of account creation
+      updated_at:
+        type: timestamp with time zone
+        constraints: NOT NULL, DEFAULT NOW()
+        description: Timestamp of last modification
+    indexes:
+      - PRIMARY KEY (id)
+      - UNIQUE (email)
+      - UNIQUE (username)
+      - INDEX (username, email)
+
+  users_role:
+    purpose: Defines roles for role-based access control (RBAC)
+    columns:
+      id:
+        type: uuid
+        constraints: PRIMARY KEY, NOT NULL
+        description: Unique role identifier (UUID v4)
+      name:
+        type: varchar(100)
+        constraints: UNIQUE, NOT NULL
+        description: Role name (e.g., admin, user, moderator)
+      description:
+        type: text
+        constraints: NULL
+        description: Human-readable description of role's purpose
+      permissions:
+        type: jsonb
+        constraints: NULL
+        description: Permission definitions in JSON format
+      created_at:
+        type: timestamp with time zone
+        constraints: NOT NULL, DEFAULT NOW()
+        description: Timestamp of role creation
+      updated_at:
+        type: timestamp with time zone
+        constraints: NOT NULL, DEFAULT NOW()
+        description: Timestamp of last permission update
+    indexes:
+      - PRIMARY KEY (id)
+      - UNIQUE (name)
+
+  users_user_roles:
+    purpose: Junction table for many-to-many relationship between users and roles
+    columns:
+      id:
+        type: uuid
+        constraints: PRIMARY KEY, NOT NULL
+        description: Unique junction identifier (UUID v4)
+      user_id:
+        type: uuid
+        constraints: NOT NULL, FOREIGN KEY, CASCADE DELETE
+        description: Reference to user
+      role_id:
+        type: uuid
+        constraints: NOT NULL, FOREIGN KEY, CASCADE DELETE
+        description: Reference to role
+    indexes:
+      - PRIMARY KEY (id)
+      - UNIQUE (user_id, role_id)
+      - INDEX (user_id)
+      - INDEX (role_id)
+
+Constraints:
+  primary_key:
+    type: uuid (PostgreSQL native type)
+    default: uuid_generate_v4()
+    column_name: id
+    mutable: false
+  unique_constraints:
+    users_user:
+      - email: Cannot have duplicate email addresses (case-insensitive)
+      - username: Cannot have duplicate usernames (case-sensitive)
+    users_role:
+      - name: Cannot have duplicate role names
+    users_user_roles:
+      - user_id, role_id: Same user cannot have same role assigned twice
+  foreign_keys:
+    user_id: references users_user.id, CASCADE DELETE
+    role_id: references users_role.id, CASCADE DELETE
+
+DataTypes:
+  uuid:
+    storage: 16 bytes (128-bit)
+    format: xxxxxxxx-xxxx-xxxx-xxxxxxxxxxxx
+    uniqueness: Virtually collision-free with v4
+  jsonb:
+    storage: Binary JSON with efficient indexing
+    validation: Performed at application level
+  timestamp:
+    storage: 8 bytes (64-bit timestamp + timezone)
+    precision: Microseconds
+    timezone: UTC (application-level)
+
+Performance:
+  query_performance:
+    user_lookup_by_email: <1ms (indexed)
+    user_lookup_by_username: <1ms (indexed)
+    get_user_roles: <5ms (single join)
+    get_users_with_role: <10ms (multi-table join)
+  expected_sizes:
+    users_user: ~4 MB (10,000 rows)
+    users_role: ~10 KB (10 rows)
+    users_user_roles: ~720 KB (15,000 rows)
+
+Security:
+  uuid_benefits:
+    - Prevents enumeration attacks
+    - Enables distributed ID generation
+    - Avoids merge conflicts
+  password_storage: Out of scope, will be added in Feature 3.1
+
+Notes:
+  - Table naming: Django prefixes with app name (users_)
+  - UUID generation: PostgreSQL's native uuid_generate_v4()
+  - JSONB: Use PostgreSQL's binary JSON type
+  - Timezone: All timestamps in UTC
+  - Indexes: B-tree indexes used by default
+  - Cascades: Foreign keys use CASCADE DELETE
