@@ -1,0 +1,546 @@
+openapi: 3.1.0
+info:
+  title: PyNuxtBase User Management API
+  description: |
+    Backend Core Infrastructure API for user management with RBAC.
+
+    This API provides endpoints for creating, reading, updating, and deleting user accounts.
+    Implements role-based access control with three permission levels: admin, staff, and user.
+
+    **Base URL**: `/api/v1`
+    **Admin Interface**: `/cp/admin/`
+  version: 1.0.0
+  contact:
+    name: PyNuxtBase Development Team
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Development server
+  - url: https://api.pynuxtbase.com/api/v1
+    description: Production server
+
+tags:
+  - name: users
+    description: User management operations
+  - name: health
+    description: Health check endpoints
+
+paths:
+  /health:
+    get:
+      tags:
+        - health
+      summary: Health check
+      description: Check if the API is running and database is accessible
+      operationId: healthCheck
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  timestamp:
+                    type: string
+                    format: date-time
+                  database:
+                    type: string
+                    example: "connected"
+        '503':
+          description: API is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /users:
+    get:
+      tags:
+        - users
+      summary: List users
+      description: |
+        Retrieve a paginated list of all users.
+
+        **Permissions**: Requires staff or admin role.
+      operationId: listUsers
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          description: Number of items per page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: is_active
+          in: query
+          description: Filter by active status
+          required: false
+          schema:
+            type: boolean
+        - name: role
+          in: query
+          description: Filter by role
+          required: false
+          schema:
+            type: string
+            enum: [admin, staff, user]
+        - name: search
+          in: query
+          description: Search by name, username, or email
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    description: Total number of users matching filters
+                  next:
+                    type: string
+                    nullable: true
+                    description: URL to next page (null if last page)
+                  previous:
+                    type: string
+                    nullable: true
+                    description: URL to previous page (null if first page)
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags:
+        - users
+      summary: Create user
+      description: |
+        Create a new user account.
+
+        **Permissions**: Requires admin role.
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflict (duplicate username or email)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                detail: "A user with that email already exists."
+                error_code: "DUPLICATE_EMAIL"
+
+  /users/{id}:
+    get:
+      tags:
+        - users
+      summary: Get user by ID
+      description: |
+        Retrieve a single user by their UUID.
+
+        **Permissions**:
+        - Admins and staff can view any user
+        - Regular users can only view their own profile
+      operationId: getUser
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - users
+      summary: Update user
+      description: |
+        Update an existing user's information.
+
+        **Permissions**:
+        - Admins can update any user
+        - Staff can update regular users
+        - Regular users can only update their own profile (limited fields)
+      operationId: updateUser
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflict (duplicate username or email)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      tags:
+        - users
+      summary: Delete user
+      description: |
+        Permanently delete a user account.
+
+        **Permissions**: Requires admin role.
+        **Warning**: This is a hard delete and cannot be undone. Consider deactivating instead.
+      operationId: deleteUser
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '204':
+          description: User deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    UserId:
+      name: id
+      in: path
+      description: User UUID
+      required: true
+      schema:
+        type: string
+        format: uuid
+      example: "550e8400-e29b-41d4-a716-446655440000"
+
+  schemas:
+    User:
+      type: object
+      description: User account with RBAC information
+      required:
+        - id
+        - username
+        - email
+        - name
+        - is_active
+        - role
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique user identifier (never changes)
+          readOnly: true
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+          pattern: '^[\w.@+-]+$'
+          description: Login username
+          example: "john.doe"
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: User email address
+          example: "john.doe@example.com"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: Full display name
+          example: "John Doe"
+        avatar:
+          type: string
+          format: uri
+          maxLength: 200
+          nullable: true
+          description: URL to user avatar image
+          example: "https://api.dicebear.com/7.x/avataaars/svg?seed=john"
+        is_active:
+          type: boolean
+          description: Whether the account is enabled
+          example: true
+        role:
+          type: string
+          enum: [admin, staff, user]
+          description: User's role (derived from is_staff and is_superuser)
+          readOnly: true
+          example: "user"
+        role_display:
+          type: string
+          description: Human-readable role name
+          readOnly: true
+          example: "Regular User"
+        created_at:
+          type: string
+          format: date-time
+          description: When the account was created (UTC)
+          readOnly: true
+          example: "2026-01-03T12:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the account was last modified (UTC)
+          readOnly: true
+          example: "2026-01-03T15:30:00Z"
+        last_login:
+          type: string
+          format: date-time
+          nullable: true
+          description: Most recent successful login (UTC)
+          readOnly: true
+          example: "2026-01-03T14:25:00Z"
+
+    UserCreate:
+      type: object
+      description: Data required to create a new user
+      required:
+        - username
+        - email
+        - name
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+          pattern: '^[\w.@+-]+$'
+          description: Login username (must be unique)
+          example: "john.doe"
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: User email address (must be unique)
+          example: "john.doe@example.com"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: Full display name
+          example: "John Doe"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          description: User password (will be hashed)
+          example: "SecureP@ssw0rd!"
+        avatar:
+          type: string
+          format: uri
+          maxLength: 200
+          nullable: true
+          description: URL to user avatar image
+          example: "https://api.dicebear.com/7.x/avataaars/svg?seed=john"
+        is_active:
+          type: boolean
+          description: Whether the account should be enabled
+          default: true
+          example: true
+        is_staff:
+          type: boolean
+          description: Whether user can access Django admin
+          default: false
+          example: false
+        is_superuser:
+          type: boolean
+          description: Whether user has all permissions
+          default: false
+          example: false
+
+    UserUpdate:
+      type: object
+      description: Data that can be updated on an existing user
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+          pattern: '^[\w.@+-]+$'
+          description: Login username (must be unique)
+          example: "john.doe"
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: User email address (must be unique)
+          example: "john.doe@example.com"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: Full display name
+          example: "John Doe"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          description: New password (will be hashed)
+          example: "NewSecureP@ssw0rd!"
+        avatar:
+          type: string
+          format: uri
+          maxLength: 200
+          nullable: true
+          description: URL to user avatar image
+          example: "https://api.dicebear.com/7.x/avataaars/svg?seed=john"
+        is_active:
+          type: boolean
+          description: Whether the account should be enabled
+          example: true
+        is_staff:
+          type: boolean
+          description: Whether user can access Django admin (admin only)
+          example: false
+        is_superuser:
+          type: boolean
+          description: Whether user has all permissions (admin only)
+          example: false
+
+    Error:
+      type: object
+      description: Error response
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Human-readable error message
+          example: "User not found."
+        error_code:
+          type: string
+          description: Machine-readable error code
+          example: "USER_NOT_FOUND"
+        field_errors:
+          type: object
+          description: Field-specific validation errors
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            email: ["A user with that email already exists."]
+            username: ["This field is required."]
+
+  responses:
+    BadRequest:
+      description: Bad request (validation error)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            detail: "Validation error"
+            error_code: "VALIDATION_ERROR"
+            field_errors:
+              email: ["Enter a valid email address."]
+
+    Unauthorized:
+      description: Unauthorized (not authenticated)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            detail: "Authentication credentials were not provided."
+            error_code: "NOT_AUTHENTICATED"
+
+    Forbidden:
+      description: Forbidden (authenticated but insufficient permissions)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            detail: "You do not have permission to perform this action."
+            error_code: "PERMISSION_DENIED"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            detail: "User not found."
+            error_code: "USER_NOT_FOUND"
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT access token obtained from the authentication endpoint.
+
+        **Note**: Authentication endpoints are not part of this API version.
+        They will be implemented in a future feature (Phase 3: Authentication System).
+
+security:
+  - BearerAuth: []

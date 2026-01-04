@@ -1,24 +1,26 @@
 #!/usr/bin/env python
 """
-Django entry point for running the application.
-This file allows Django to be run as a WSGI application.
+Unified backend entry point for PyNuxtBase.
+Mounts FastAPI for API endpoints and Django WSGI for admin interface.
 """
 
 import os
-import sys
+import uvicorn
+from starlette.middleware.wsgi import WSGIMiddleware
 
-def main():
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'app.django_app.settings')
-    try:
-        from django.core.wsgi import get_wsgi_application
-        application = get_wsgi_application()
-        return application
-    except ImportError as exc:
-        raise ImportError(
-            "Couldn't import Django. Are you sure it's installed and "
-            "available on your PYTHONPATH environment variable? Did you "
-            "forget to activate a virtual environment?"
-        ) from exc
+# Configure Django before any imports that use it
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'app.django_app.settings')
 
-if __name__ == '__main__':
-    main()
+import django
+django.setup()
+
+from app.api.main import app as fastapi_app
+from app.django_app.wsgi import application as django_app
+
+if __name__ == "__main__":
+    uvicorn.run(
+        "main:fastapi_app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True,
+    )

@@ -1,33 +1,31 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from dj_database_url import config as dj_database_url_config
 
 # Load environment variables
 load_dotenv()
 
 # Build paths
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-secret-key-for-development-only')
-DEBUG = os.getenv('DEBUG', 'False') == 'True'
 
-# Database configuration
+# Security settings
+SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-secret-key-for-development-only')
+DEBUG = os.getenv('DEBUG', 'True') == 'True'
+ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+
+# Database configuration using DATABASE_URL (per constitution)
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME', 'pynuxtbase'),
-        'USER': os.getenv('DB_USER', 'pynuxtbase'),
-        'PASSWORD': os.getenv('DB_PASSWORD'),
-        'HOST': os.getenv('DB_HOST', 'localhost'),
-        'PORT': os.getenv('DB_PORT', '5432'),
-        'OPTIONS': {
-            'MAX_CONNS': 20,
-            'CONN_MAX_AGE': 600,
-        },
-    }
+    'default': dj_database_url_config(
+        default=os.getenv('DATABASE_URL', 'postgresql://pynuxtbase:dev_password@localhost:5432/pynuxtbase'),
+        conn_max_age=600,
+        conn_health_checks=True,
+    )
 }
 
 # Timezone configuration
-USE_TZ = 'UTC'
+USE_TZ = True
+TIME_ZONE = 'UTC'
 
 # Installed apps
 INSTALLED_APPS = [
@@ -37,8 +35,11 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.admin',
-    'users',  # Our new app
+    'app.django_app.apps.users',  # Users app with full path
 ]
+
+# Custom user model
+AUTH_USER_MODEL = 'users.User'
 
 # Middleware
 MIDDLEWARE = [
@@ -58,19 +59,24 @@ TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
         'DIRS': [BASE_DIR / 'templates'],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.debug',
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+            ],
+        },
     },
 ]
 
 # Static files
 STATIC_URL = 'static/'
-STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Primary key configuration
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-# UUID field support
-import uuid
-DEFAULT_UUID_FIELD = 'django.db.models.UUIDField'
 
 # Internationalization
 LANGUAGE_CODE = 'en-us'
@@ -90,12 +96,14 @@ LOGGING = {
     'disable_existing_loggers': False,
     'formatters': {
         'verbose': {
-            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}'
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
         },
     },
     'handlers': {
         'console': {
             'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
         },
     },
     'root': {

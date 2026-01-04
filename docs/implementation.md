@@ -18,9 +18,9 @@
 - Migration framework
 - UUID primary key base models
 
-## Phase 2: Backend Core (P1 - Critical)
+## [Done] Phase 2: Backend Core (P1 - Critical)
 
-### Feature 2.1: Django + FastAPI Integration
+### [Done] Feature 2.1: Django + FastAPI Integration
 
 - Django project structure in src/backend/app/django_app/
 - FastAPI app structure in src/backend/app/api/
@@ -28,7 +28,7 @@
 - Shared database connection
 - Basic error handling and logging
 
-### Feature 2.2: User Model & RBAC
+### [Done] Feature 2.2: User Model & RBAC
 
 - User model (UUID, name, email, username, avatar, timestamps)
 - Role-based access control fields
