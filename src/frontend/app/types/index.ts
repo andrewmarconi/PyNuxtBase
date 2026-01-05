@@ -189,6 +189,31 @@ export interface PasswordResetRequest {
 
 export interface PasswordResetConfirm {
   token: string
+  plaintext_token: string
+  new_password: string
+}
+
+export interface PasswordResetResponse {
+  message: string
+  expiresAt?: string
+}
+
+// Email Verification Types
+export interface EmailVerificationRequest {
+  email: string
+}
+
+export interface EmailVerificationConfirm {
+  token: string
+  plaintext_token: string
+}
+
+export interface ResendVerificationRequest {
+  email: string
+}
+
+export interface PasswordResetConfirm {
+  token: string
   newPassword: string
 }
 

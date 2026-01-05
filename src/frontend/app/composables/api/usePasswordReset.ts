@@ -32,7 +32,7 @@ export function usePasswordReset() {
     }
   }
 
-  async function confirmPasswordReset(token: string, newPassword: string): Promise<boolean> {
+  async function confirmPasswordReset(tokenId: string, plaintextToken: string, newPassword: string): Promise<boolean> {
     isLoading.value = true
     error.value = null
     success.value = null
@@ -40,7 +40,7 @@ export function usePasswordReset() {
     try {
       await $fetch(API_ENDPOINTS.AUTH.PASSWORD_RESET_CONFIRM, {
         method: 'POST',
-        body: { token, new_password: newPassword },
+        body: { token: tokenId, plaintext_token: plaintextToken, new_password: newPassword },
       })
       success.value = 'Your password has been reset successfully. You can now log in.'
       return true

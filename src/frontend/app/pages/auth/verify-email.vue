@@ -17,6 +17,8 @@ const manualToken = ref('')
 const isVerified = ref(false)
 const verificationError = ref<string | null>(null)
 const hasToken = ref(false)
+const tokenId = ref('')
+const plaintextToken = ref('')
 
 const canSubmit = computed(() => {
   return manualToken.value.length >= 32
@@ -24,22 +26,25 @@ const canSubmit = computed(() => {
 
 onMounted(() => {
   const tokenParam = route.query.token as string | undefined
-  if (tokenParam) {
+  const tParam = route.query.t as string | undefined
+  if (tokenParam && tParam) {
+    tokenId.value = tokenParam
+    plaintextToken.value = tParam
     hasToken.value = true
-    performVerification(tokenParam)
+    performVerification(tokenParam, tParam)
   }
 })
 
-async function performVerification(tokenParam: string): Promise<void> {
+async function performVerification(tkId: string, tk: string): Promise<void> {
   clearState()
   verificationError.value = null
-  
-  if (!tokenParam || tokenParam.length < 32) {
+
+  if (!tkId || !tk || tk.length < 32) {
     verificationError.value = 'Invalid verification link. Please check your email and try again.'
     return
   }
 
-  const result = await verifyEmail(tokenParam)
+  const result = await verifyEmail(tkId, tk)
   if (result) {
     isVerified.value = true
     notifications.success('Email verified successfully!')
@@ -50,7 +55,7 @@ async function performVerification(tokenParam: string): Promise<void> {
 
 function parseError(): void {
   const err = error.value?.toLowerCase() || ''
-  
+
   if (err.includes('expired') || err.includes('expire')) {
     verificationError.value = 'This verification link has expired. Please request a new one.'
   } else if (err.includes('already') || err.includes('verified')) {
@@ -65,7 +70,12 @@ function parseError(): void {
 
 async function handleManualSubmit(): Promise<void> {
   if (!canSubmit.value) return
-  await performVerification(manualToken.value)
+  const parts = manualToken.value.split('?t=')
+  if (parts.length === 2) {
+    await performVerification(parts[0], parts[1])
+  } else {
+    verificationError.value = 'Invalid token format. Please use the link from your email.'
+  }
 }
 
 function goToLogin(): void {

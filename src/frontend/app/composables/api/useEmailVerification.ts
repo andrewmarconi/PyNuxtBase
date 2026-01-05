@@ -21,14 +21,14 @@ export function useEmailVerification() {
   const status = ref<EmailVerificationStatus | null>(null)
   const authStore = useAuthStore()
 
-  async function verifyEmail(token: string): Promise<boolean> {
+  async function verifyEmail(tokenId: string, plaintextToken: string): Promise<boolean> {
     isLoading.value = true
     error.value = null
 
     try {
       await $fetch(API_ENDPOINTS.AUTH.EMAIL_VERIFY, {
         method: 'POST',
-        body: { token },
+        body: { token: tokenId, plaintext_token: plaintextToken },
       })
       await fetchStatus()
       return true

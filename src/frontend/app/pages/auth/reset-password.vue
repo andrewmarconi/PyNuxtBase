@@ -13,7 +13,8 @@ const route = useRoute()
 const { isLoading, error, success, confirmPasswordReset, clearState } = usePasswordReset()
 const notifications = useNotifications()
 
-const token = ref('')
+const tokenId = ref('')
+const plaintextToken = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
 const newPasswordError = ref('')
@@ -21,8 +22,10 @@ const confirmPasswordError = ref('')
 
 onMounted(() => {
   const tokenParam = route.query.token as string | undefined
-  if (tokenParam) {
-    token.value = tokenParam
+  const tParam = route.query.t as string | undefined
+  if (tokenParam && tParam) {
+    tokenId.value = tokenParam
+    plaintextToken.value = tParam
   } else {
     notifications.error('Invalid reset link. Please request a new password reset.')
     router.push('/forgot-password')
@@ -55,7 +58,7 @@ async function handleSubmit(): Promise<void> {
     return
   }
 
-  const result = await confirmPasswordReset(token.value, newPassword.value)
+  const result = await confirmPasswordReset(tokenId.value, plaintextToken.value, newPassword.value)
 
   if (result) {
     notifications.success('Your password has been reset successfully')
