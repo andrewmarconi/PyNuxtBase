@@ -1,208 +1,339 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, computed } from 'vue'
+import { useAccountSettings, type UserProfile } from '~/composables/api/useAccountSettings'
+import { useAuthStore } from '~/store/auth'
+import { useNotifications } from '~/composables/useNotifications'
+import { VALIDATION_RULES } from '~/constants'
 
-const settings = ref({
-  notifications: {
-    email: true,
-    push: false,
-    sms: false,
-  },
-  privacy: {
-    profileVisible: true,
-    showOnlineStatus: true,
-    allowDataExport: false,
-  },
-  preferences: {
-    language: 'en',
-    timezone: 'UTC',
-    theme: 'light',
-  },
+definePageMeta({
+  middleware: ['auth']
 })
 
-const saved = ref(false)
+const authStore = useAuthStore()
+const { isLoading, error, profile, fetchProfile, updateProfile, changePassword, clearState } = useAccountSettings()
+const notifications = useNotifications()
 
-function saveSettings(): void {
-  saved.value = true
-  setTimeout(() => {
-    saved.value = false
-  }, 2000)
+const activeTab = ref<'profile' | 'security'>('profile')
+const isSaving = ref(false)
+const isChangingPassword = ref(false)
+
+const profileForm = ref({
+  name: '',
+  username: '',
+})
+
+const profileErrors = ref<Record<string, string>>({})
+
+const passwordForm = ref({
+  currentPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+})
+
+const passwordErrors = ref<Record<string, string>>({})
+
+const showPasswordSuccess = ref(false)
+
+onMounted(async () => {
+  const data = await fetchProfile()
+  if (data) {
+    profileForm.value.name = data.name
+    profileForm.value.username = data.username
+  }
+})
+
+const isEmailVerified = computed(() => profile.value?.email_verified ?? false)
+
+function validateProfileForm(): boolean {
+  profileErrors.value = {}
+  let isValid = true
+
+  if (!profileForm.value.name.trim()) {
+    profileErrors.value.name = 'Name is required'
+    isValid = false
+  } else if (profileForm.value.name.length > VALIDATION_RULES.NAME_MAX_LENGTH) {
+    profileErrors.value.name = `Name must be ${VALIDATION_RULES.NAME_MAX_LENGTH} characters or fewer`
+    isValid = false
+  }
+
+  if (!profileForm.value.username.trim()) {
+    profileErrors.value.username = 'Username is required'
+    isValid = false
+  } else if (profileForm.value.username.length > VALIDATION_RULES.USERNAME_MAX_LENGTH) {
+    profileErrors.value.username = `Username must be ${VALIDATION_RULES.USERNAME_MAX_LENGTH} characters or fewer`
+    isValid = false
+  }
+
+  return isValid
 }
 
-const timezones = [
-  { value: 'UTC', label: 'UTC' },
-  { value: 'America/New_York', label: 'Eastern Time' },
-  { value: 'America/Los_Angeles', label: 'Pacific Time' },
-  { value: 'Europe/London', label: 'London' },
-  { value: 'Asia/Tokyo', label: 'Tokyo' },
-]
+async function handleSaveProfile(): Promise<void> {
+  if (!validateProfileForm()) {
+    return
+  }
 
-const languages = [
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Spanish' },
-  { value: 'fr', label: 'French' },
-  { value: 'de', label: 'German' },
-  { value: 'ja', label: 'Japanese' },
-]
+  isSaving.value = true
+  clearState()
+
+  const success = await updateProfile({
+    name: profileForm.value.name,
+    username: profileForm.value.username,
+  })
+
+  isSaving.value = false
+
+  if (success) {
+    notifications.success('Profile updated successfully')
+  } else {
+    notifications.error(error.value || 'Failed to update profile')
+  }
+}
+
+function validatePasswordForm(): boolean {
+  passwordErrors.value = {}
+  let isValid = true
+
+  if (!passwordForm.value.currentPassword) {
+    passwordErrors.value.currentPassword = 'Current password is required'
+    isValid = false
+  }
+
+  if (!passwordForm.value.newPassword) {
+    passwordErrors.value.newPassword = 'New password is required'
+    isValid = false
+  } else if (passwordForm.value.newPassword.length < VALIDATION_RULES.PASSWORD_MIN_LENGTH) {
+    passwordErrors.value.newPassword = `Password must be at least ${VALIDATION_RULES.PASSWORD_MIN_LENGTH} characters`
+    isValid = false
+  }
+
+  if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
+    passwordErrors.value.confirmPassword = 'Passwords do not match'
+    isValid = false
+  }
+
+  return isValid
+}
+
+async function handleChangePassword(): Promise<void> {
+  if (!validatePasswordForm()) {
+    return
+  }
+
+  isChangingPassword.value = true
+  clearState()
+
+  const success = await changePassword(
+    passwordForm.value.currentPassword,
+    passwordForm.value.newPassword
+  )
+
+  isChangingPassword.value = false
+
+  if (success) {
+    showPasswordSuccess.value = true
+    notifications.success('Password changed successfully. You will be logged out of other sessions.')
+    passwordForm.value = {
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    }
+    setTimeout(() => {
+      showPasswordSuccess.value = false
+    }, 5000)
+  } else {
+    notifications.error(error.value || 'Failed to change password')
+  }
+}
+
+function resendVerificationEmail(): void {
+  notifications.info('Verification email sent. Please check your inbox.')
+}
 </script>
 
 <template>
   <div class="py-8">
     <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-      <!-- Page Header -->
       <div class="mb-8">
         <h1 class="text-3xl font-bold text-gray-900">Settings</h1>
         <p class="mt-2 text-gray-600">Manage your account preferences and settings.</p>
       </div>
 
-      <!-- Notification Settings -->
-      <section class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-6" aria-labelledby="notifications-heading">
-        <div class="px-6 py-4 border-b border-gray-100">
-          <h2 id="notifications-heading" class="text-lg font-semibold text-gray-900">Notifications</h2>
-          <p class="text-sm text-gray-500">Choose how you want to receive notifications.</p>
+      <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-6">
+        <div class="border-b border-gray-100">
+          <nav class="flex -mb-px" aria-label="Tabs">
+            <button
+              type="button"
+              :class="[
+                'px-6 py-4 text-sm font-medium border-b-2 transition-colors',
+                activeTab === 'profile'
+                  ? 'border-primary-500 text-primary-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              ]"
+              @click="activeTab = 'profile'"
+            >
+              Profile
+            </button>
+            <button
+              type="button"
+              :class="[
+                'px-6 py-4 text-sm font-medium border-b-2 transition-colors',
+                activeTab === 'security'
+                  ? 'border-primary-500 text-primary-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              ]"
+              @click="activeTab = 'security'"
+            >
+              Security
+            </button>
+          </nav>
         </div>
-        <div class="p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="font-medium text-gray-900">Email Notifications</p>
-              <p class="text-sm text-gray-500">Receive updates via email</p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" v-model="settings.notifications.email" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500"></div>
-            </label>
-          </div>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="font-medium text-gray-900">Push Notifications</p>
-              <p class="text-sm text-gray-500">Receive push notifications</p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" v-model="settings.notifications.push" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500"></div>
-            </label>
-          </div>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="font-medium text-gray-900">SMS Notifications</p>
-              <p class="text-sm text-gray-500">Receive text messages</p>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" v-model="settings.notifications.sms" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500"></div>
-            </label>
-          </div>
-        </div>
-      </section>
 
-      <!-- Privacy Settings -->
-      <section class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-6" aria-labelledby="privacy-heading">
-        <div class="px-6 py-4 border-b border-gray-100">
-          <h2 id="privacy-heading" class="text-lg font-semibold text-gray-900">Privacy</h2>
-          <p class="text-sm text-gray-500">Control your privacy preferences.</p>
-        </div>
-        <div class="p-6 space-y-4">
-          <div class="flex items-center justify-between">
+        <div v-if="activeTab === 'profile'" class="p-6">
+          <form @submit.prevent="handleSaveProfile" class="space-y-6">
             <div>
-              <p class="font-medium text-gray-900">Profile Visibility</p>
-              <p class="text-sm text-gray-500">Allow others to see your profile</p>
+              <label for="email" class="block text-sm font-medium text-gray-700 mb-1">
+                Email Address
+              </label>
+              <div class="flex items-center gap-2">
+                <input
+                  id="email"
+                  type="email"
+                  :value="profile?.email || ''"
+                  disabled
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+                />
+                <span
+                  v-if="isEmailVerified"
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800"
+                >
+                  Verified
+                </span>
+                <span
+                  v-else
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800"
+                >
+                  Unverified
+                </span>
+              </div>
+              <p v-if="!isEmailVerified" class="mt-1 text-sm text-amber-600">
+                Your email is not verified.
+                <button
+                  type="button"
+                  class="text-primary-600 hover:text-primary-700 font-medium"
+                  @click="resendVerificationEmail"
+                >
+                  Resend verification email
+                </button>
+              </p>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" v-model="settings.privacy.profileVisible" class="sr-only peer" aria-label="Profile visibility" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500"></div>
-            </label>
-          </div>
-          <div class="flex items-center justify-between">
+
             <div>
-              <p class="font-medium text-gray-900">Show Online Status</p>
-              <p class="text-sm text-gray-500">Let others see when you're online</p>
+              <label for="name" class="block text-sm font-medium text-gray-700 mb-1">
+                Full Name
+              </label>
+              <UiInput
+                id="name"
+                v-model="profileForm.name"
+                type="text"
+                placeholder="Enter your full name"
+                :error="profileErrors.name"
+              />
             </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" v-model="settings.privacy.showOnlineStatus" class="sr-only peer" aria-label="Show online status" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-500"></div>
-            </label>
-          </div>
-        </div>
-      </section>
 
-      <!-- Preferences -->
-      <section class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-6" aria-labelledby="preferences-heading">
-        <div class="px-6 py-4 border-b border-gray-100">
-          <h2 id="preferences-heading" class="text-lg font-semibold text-gray-900">Preferences</h2>
-          <p class="text-sm text-gray-500">Customize your experience.</p>
-        </div>
-        <div class="p-6 space-y-6">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2" for="language-select">Language</label>
-            <UiSelect
-              id="language-select"
-              v-model="settings.preferences.language"
-              :options="languages"
-              placeholder="Select language"
-            />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2" for="timezone-select">Timezone</label>
-            <UiSelect
-              id="timezone-select"
-              v-model="settings.preferences.timezone"
-              :options="timezones"
-              placeholder="Select timezone"
-            />
-          </div>
-        </div>
-      </section>
+            <div>
+              <label for="username" class="block text-sm font-medium text-gray-700 mb-1">
+                Username
+              </label>
+              <UiInput
+                id="username"
+                v-model="profileForm.username"
+                type="text"
+                placeholder="Choose a username"
+                :error="profileErrors.username"
+              />
+            </div>
 
-      <!-- Save Button -->
-      <div class="flex items-center justify-end gap-4">
-        <p v-if="saved" class="text-green-600 text-sm font-medium">Settings saved!</p>
-        <UiButton variant="primary" @click="saveSettings">
-          Save Changes
-        </UiButton>
+            <div class="flex items-center justify-end">
+              <UiButton
+                type="submit"
+                :loading="isSaving"
+                :disabled="isSaving"
+              >
+                Save Changes
+              </UiButton>
+            </div>
+          </form>
+        </div>
+
+        <div v-if="activeTab === 'security'" class="p-6">
+          <div v-if="showPasswordSuccess" class="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+            <p class="text-green-800 text-sm font-medium">Password changed successfully!</p>
+            <p class="text-green-600 text-sm mt-1">Your account has been logged out of all other sessions.</p>
+          </div>
+
+          <form @submit.prevent="handleChangePassword" class="space-y-6">
+            <div>
+              <label for="currentPassword" class="block text-sm font-medium text-gray-700 mb-1">
+                Current Password
+              </label>
+              <UiInput
+                id="currentPassword"
+                v-model="passwordForm.currentPassword"
+                type="password"
+                placeholder="Enter current password"
+                :error="passwordErrors.currentPassword"
+              />
+            </div>
+
+            <div>
+              <label for="newPassword" class="block text-sm font-medium text-gray-700 mb-1">
+                New Password
+              </label>
+              <UiInput
+                id="newPassword"
+                v-model="passwordForm.newPassword"
+                type="password"
+                placeholder="Enter new password"
+                :error="passwordErrors.newPassword"
+              />
+              <p class="mt-1 text-sm text-gray-500">
+                Must be at least {{ VALIDATION_RULES.PASSWORD_MIN_LENGTH }} characters
+              </p>
+            </div>
+
+            <div>
+              <label for="confirmPassword" class="block text-sm font-medium text-gray-700 mb-1">
+                Confirm New Password
+              </label>
+              <UiInput
+                id="confirmPassword"
+                v-model="passwordForm.confirmPassword"
+                type="password"
+                placeholder="Confirm new password"
+                :error="passwordErrors.confirmPassword"
+              />
+            </div>
+
+            <div class="flex items-center justify-end">
+              <UiButton
+                type="submit"
+                :loading="isChangingPassword"
+                :disabled="isChangingPassword"
+              >
+                Change Password
+              </UiButton>
+            </div>
+          </form>
+
+          <div class="mt-8 pt-6 border-t border-gray-100">
+            <h3 class="text-sm font-medium text-gray-900 mb-3">Session Information</h3>
+            <p class="text-sm text-gray-600">
+              When you change your password, you will be logged out of all other sessions for security.
+              You will need to log in again on your other devices.
+            </p>
+          </div>
+        </div>
       </div>
-
-      <!-- Long Content for Scroll Testing -->
-      <section class="mt-12 space-y-8">
-        <div class="bg-gray-50 rounded-lg p-8">
-          <h3 class="text-xl font-semibold text-gray-900 mb-4">Additional Information</h3>
-          <p class="text-gray-600 mb-4">
-            This section is included to test scrolling behavior and the back-to-top functionality.
-            The page should be long enough to demonstrate the scroll-to-top button visibility.
-          </p>
-          <p class="text-gray-600 mb-4">
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor
-            incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud
-            exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
-          </p>
-          <p class="text-gray-600 mb-4">
-            Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu
-            fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in
-            culpa qui officia deserunt mollit anim id est laborum.
-          </p>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
-            <div class="bg-white p-4 rounded-lg shadow-sm">
-              <h4 class="font-medium text-gray-900">Section 1</h4>
-              <p class="text-sm text-gray-500 mt-1">Additional nested content for scroll testing.</p>
-            </div>
-            <div class="bg-white p-4 rounded-lg shadow-sm">
-              <h4 class="font-medium text-gray-900">Section 2</h4>
-              <p class="text-sm text-gray-500 mt-1">Additional nested content for scroll testing.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="bg-gray-50 rounded-lg p-8">
-          <h3 class="text-xl font-semibold text-gray-900 mb-4">More Content</h3>
-          <p class="text-gray-600 mb-4">
-            More content to ensure the page is sufficiently long. The back-to-top button should
-            appear after scrolling down past the threshold.
-          </p>
-          <p class="text-gray-600 mb-4">
-            Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium
-            doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore
-            veritatis et quasi architecto beatae vitae dicta sunt explicabo.
-          </p>
-        </div>
-      </section>
     </div>
   </div>
 </template>

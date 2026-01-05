@@ -1,0 +1,453 @@
+openapi: 3.1.0
+info:
+  title: Account Settings API
+  description: API endpoints for managing user account settings
+  version: 1.0.0
+  contact:
+    name: PyNuxtBase API
+    url: https://github.com/your-org/pynuxtbase
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development server
+  - url: https://api.pynuxtbase.com/v1
+    description: Production server
+
+paths:
+  /users/me/profile:
+    get:
+      summary: Get user profile
+      description: Returns the authenticated user's profile information
+      operationId: getUserProfile
+      tags:
+        - Account Settings
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+              examples:
+                complete:
+                  summary: Complete user profile
+                  value:
+                    id: "550e8400-e29b-41d4-a716-446655440000"
+                    email: "user@example.com"
+                    username: "johndoe"
+                    display_name: "John Doe"
+                    email_verified: true
+                    role: "user"
+                    created_at: "2026-01-01T12:00:00Z"
+                    updated_at: "2026-01-04T10:30:00Z"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      summary: Update user profile
+      description: |
+        Updates the authenticated user's profile information.
+        Only provided fields will be updated (partial update).
+      operationId: updateUserProfile
+      tags:
+        - Account Settings
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+            examples:
+              updateDisplayName:
+                summary: Update display name only
+                value:
+                  display_name: "Jane Doe"
+              updateMultiple:
+                summary: Update multiple fields
+                value:
+                  display_name: "Jane Doe"
+                  username: "janedoe"
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidUsername:
+                  summary: Username validation failed
+                  value:
+                    error_code: "VALIDATION_ERROR"
+                    detail: "Invalid profile data"
+                    field_errors:
+                      username:
+                        - "Username must be 3-30 characters"
+                        - "Username can only contain letters, numbers, and underscores"
+                usernameExists:
+                  summary: Username already taken
+                  value:
+                    error_code: "USERNAME_EXISTS"
+                    detail: "This username is already taken"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /users/me/email:
+    patch:
+      summary: Update user email
+      description: |
+        Initiates email change process by sending verification email to new address.
+        Email is marked as unverified until user clicks verification link.
+        Old email remains active until new email is verified.
+      operationId: updateUserEmail
+      tags:
+        - Account Settings
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailUpdateRequest'
+            examples:
+              validUpdate:
+                summary: Update email address
+                value:
+                  new_email: "newemail@example.com"
+                  current_password: "MyCurrentPassword123!"
+      responses:
+        '200':
+          description: Verification email sent to new address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailUpdateResponse'
+              examples:
+                success:
+                  summary: Email update initiated
+                  value:
+                    message: "Verification email sent"
+                    detail: "Please check your new email address to confirm the change"
+                    new_email: "newemail@example.com"
+                    pending_verification: true
+        '400':
+          description: Validation error or email already in use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                emailExists:
+                  summary: Email already registered
+                  value:
+                    error_code: "EMAIL_EXISTS"
+                    detail: "This email address is already registered to another account"
+                invalidEmail:
+                  summary: Invalid email format
+                  value:
+                    error_code: "VALIDATION_ERROR"
+                    detail: "Invalid email address"
+                    field_errors:
+                      new_email:
+                        - "Enter a valid email address"
+                incorrectPassword:
+                  summary: Current password incorrect
+                  value:
+                    error_code: "INVALID_PASSWORD"
+                    detail: "Current password is incorrect"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /users/me/password:
+    patch:
+      summary: Update user password
+      description: |
+        Changes the user's password. Requires current password for security.
+        Invalidates all existing sessions except the current one.
+      operationId: updateUserPassword
+      tags:
+        - Account Settings
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordUpdateRequest'
+            examples:
+              validUpdate:
+                summary: Update password
+                value:
+                  current_password: "OldPassword123!"
+                  new_password: "NewSecurePassword456!"
+      responses:
+        '200':
+          description: Password updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordUpdateResponse'
+              examples:
+                success:
+                  summary: Password changed
+                  value:
+                    message: "Password updated successfully"
+                    detail: "All other sessions have been logged out for security"
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                incorrectPassword:
+                  summary: Current password incorrect
+                  value:
+                    error_code: "INVALID_PASSWORD"
+                    detail: "Current password is incorrect"
+                weakPassword:
+                  summary: New password too weak
+                  value:
+                    error_code: "VALIDATION_ERROR"
+                    detail: "New password does not meet security requirements"
+                    field_errors:
+                      new_password:
+                        - "Password must be at least 8 characters"
+                        - "Password must contain at least one uppercase letter"
+                        - "Password must contain at least one number"
+                samePassword:
+                  summary: New password same as current
+                  value:
+                    error_code: "SAME_PASSWORD"
+                    detail: "New password must be different from current password"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    UserProfile:
+      type: object
+      required:
+        - id
+        - email
+        - username
+        - email_verified
+        - role
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: User's unique identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        email:
+          type: string
+          format: email
+          description: User's email address
+          example: "user@example.com"
+        username:
+          type: string
+          description: User's username
+          example: "johndoe"
+          minLength: 3
+          maxLength: 30
+        display_name:
+          type: string
+          nullable: true
+          description: User's display name
+          example: "John Doe"
+          maxLength: 100
+        email_verified:
+          type: boolean
+          description: Whether user's email is verified
+          example: true
+        role:
+          type: string
+          description: User's role
+          example: "user"
+          enum:
+            - user
+            - staff
+            - admin
+        created_at:
+          type: string
+          format: date-time
+          description: When account was created
+          example: "2026-01-01T12:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: When profile was last updated
+          example: "2026-01-04T10:30:00Z"
+
+    ProfileUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        display_name:
+          type: string
+          nullable: true
+          description: Updated display name
+          example: "Jane Doe"
+          maxLength: 100
+        username:
+          type: string
+          description: Updated username
+          example: "janedoe"
+          minLength: 3
+          maxLength: 30
+          pattern: '^[a-zA-Z0-9_]+$'
+
+    EmailUpdateRequest:
+      type: object
+      required:
+        - new_email
+        - current_password
+      properties:
+        new_email:
+          type: string
+          format: email
+          description: New email address
+          example: "newemail@example.com"
+          maxLength: 254
+        current_password:
+          type: string
+          format: password
+          description: Current password for verification
+          example: "MyCurrentPassword123!"
+          writeOnly: true
+
+    EmailUpdateResponse:
+      type: object
+      required:
+        - message
+        - new_email
+        - pending_verification
+      properties:
+        message:
+          type: string
+          description: Success message
+          example: "Verification email sent"
+        detail:
+          type: string
+          description: Additional information
+          example: "Please check your new email address to confirm the change"
+        new_email:
+          type: string
+          format: email
+          description: The new email address pending verification
+          example: "newemail@example.com"
+        pending_verification:
+          type: boolean
+          description: Indicates email change is pending verification
+          example: true
+
+    PasswordUpdateRequest:
+      type: object
+      required:
+        - current_password
+        - new_password
+      properties:
+        current_password:
+          type: string
+          format: password
+          description: Current password
+          example: "OldPassword123!"
+          writeOnly: true
+        new_password:
+          type: string
+          format: password
+          description: New password
+          example: "NewSecurePassword456!"
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+
+    PasswordUpdateResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: Success message
+          example: "Password updated successfully"
+        detail:
+          type: string
+          description: Additional information
+          example: "All other sessions have been logged out for security"
+
+    ErrorResponse:
+      type: object
+      required:
+        - error_code
+        - detail
+      properties:
+        error_code:
+          type: string
+          description: Machine-readable error code
+          example: "VALIDATION_ERROR"
+          enum:
+            - VALIDATION_ERROR
+            - USERNAME_EXISTS
+            - EMAIL_EXISTS
+            - INVALID_PASSWORD
+            - SAME_PASSWORD
+            - UNAUTHORIZED
+            - INTERNAL_ERROR
+        detail:
+          type: string
+          description: Human-readable error message
+          example: "Invalid profile data"
+        field_errors:
+          type: object
+          description: Field-specific validation errors
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            username:
+              - "Username must be 3-30 characters"
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token for authenticated requests
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Account Settings
+    description: User account management operations

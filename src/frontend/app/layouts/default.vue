@@ -163,6 +163,7 @@ onUnmounted(() => {
 
     <!-- Main Content -->
     <main class="flex-1">
+      <UiVerificationBanner />
       <slot />
     </main>
 

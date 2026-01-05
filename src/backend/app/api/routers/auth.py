@@ -36,7 +36,10 @@ from app.api.schemas.auth import (
     UserInfoResponse,
     UserMeResponse,
     ValidationErrorResponse,
+    EmailVerifyRequest,
+    EmailVerifyResponse,
 )
+from app.api.services.email_service import send_password_reset_email, send_email_verification_email
 from app.api.services.token_service import (
     authenticate_user_async,
     create_access_token,
@@ -44,7 +47,13 @@ from app.api.services.token_service import (
     hash_password,
     validate_refresh_token,
 )
-from app.django_app.apps.auth.models import LoginAttempt, PasswordResetToken, RefreshToken
+from app.django_app.apps.auth.models import (
+    EmailVerification,
+    LoginAttempt,
+    PasswordResetRequest as DjangoPasswordResetRequest,
+    PasswordResetToken,
+    RefreshToken,
+)
 from app.django_app.apps.users.models import User
 
 
@@ -96,8 +105,8 @@ def create_user(username: str, email: str, name: str, password: str) -> User:
 def get_user_by_id(user_id: str) -> User | None:
     """Get user by ID."""
     try:
-        return User.objects.get(id=user_id)
-    except User.DoesNotExist:
+        return User.objects.get(id=user_id)  # type: ignore[arg-type]
+    except User.DoesNotExist:  # type: ignore[attr-defined]
         return None
 
 
@@ -105,8 +114,8 @@ def get_user_by_id(user_id: str) -> User | None:
 def get_user_by_email(email: str) -> User | None:
     """Get user by email."""
     try:
-        return User.objects.get(email=email)
-    except User.DoesNotExist:
+        return User.objects.get(email=email)  # type: ignore[arg-type]
+    except User.DoesNotExist:  # type: ignore[attr-defined]
         return None
 
 
@@ -204,6 +213,77 @@ def get_failed_login_count(email: str, minutes: int = 15) -> int:
 def get_failed_login_count_by_ip(ip_address: str, minutes: int = 15) -> int:
     """Get failed login count for IP."""
     return LoginAttempt.get_recent_failed_count_by_ip(ip_address, minutes=minutes)
+
+
+@sync_to_async
+def create_password_reset_request(user: User, ip_address: str | None, user_agent: str) -> tuple[DjangoPasswordResetRequest, str]:
+    """Create a password reset request with secure token."""
+    return DjangoPasswordResetRequest.create_for_user(
+        user=user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+
+
+@sync_to_async
+def get_password_reset_request_by_id(request_id: str) -> DjangoPasswordResetRequest | None:
+    """Get password reset request by ID."""
+    try:
+        return DjangoPasswordResetRequest.objects.get(id=request_id)
+    except DjangoPasswordResetRequest.DoesNotExist:
+        return None
+
+
+@sync_to_async
+def mark_password_reset_request_used(reset_request: DjangoPasswordResetRequest) -> None:
+    """Mark password reset request as used."""
+    reset_request.mark_as_used()
+
+
+@sync_to_async
+def create_email_verification(user: User, ip_address: str | None, user_agent: str) -> tuple[EmailVerification, str]:
+    """Create an email verification request with secure token."""
+    return EmailVerification.create_for_user(
+        user=user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+
+
+@sync_to_async
+def get_email_verification_by_id(verification_id: str) -> EmailVerification | None:
+    """Get email verification by ID."""
+    try:
+        return EmailVerification.objects.get(id=verification_id)
+    except EmailVerification.DoesNotExist:
+        return None
+
+
+@sync_to_async
+def mark_email_verification_verified(verification: EmailVerification) -> None:
+    """Mark email verification as verified."""
+    verification.mark_as_verified()
+
+
+@sync_to_async
+def update_user_email_verified(user: User, verified: bool) -> None:
+    """Update user's email verification status."""
+    from django.utils import timezone
+    user.email_verified = verified
+    if verified:
+        user.email_verified_at = timezone.now()
+    else:
+        user.email_verified_at = None
+    user.save(update_fields=['email_verified', 'email_verified_at'])
+
+
+@sync_to_async
+def get_pending_email_verification(user: User) -> EmailVerification | None:
+    """Get the most recent pending email verification for a user."""
+    try:
+        return EmailVerification.objects.filter(user=user, is_verified=False).order_by('-created_at').first()
+    except EmailVerification.DoesNotExist:
+        return None
 
 
 @router.post(
@@ -376,46 +456,51 @@ async def get_current_user_info(user: User = Depends(get_current_user)) -> UserM
     )
 
 
-@router.post(
-    '/password/reset',
-    response_model=PasswordResetResponse,
-    responses={
-        404: {'model': ErrorResponse, 'description': 'Email not found'},
-    },
-)
-async def request_password_reset(request: PasswordResetRequest) -> PasswordResetResponse:
+@router.post('/password/reset/request')
+async def request_password_reset(request: PasswordResetRequest, http_request: Request) -> dict:
     """Initiate password reset process for a user."""
     email = request.email.lower().strip()
     user = await get_user_by_email(email)
 
     if user is not None:
-        await create_password_reset_token_record(
+        ip_address = get_client_ip(http_request)
+        user_agent = http_request.headers.get('User-Agent', '')
+        reset_request, plaintext_token = await create_password_reset_request(
             user=user,
-            expires_delta=timedelta(hours=1),
-            ip_address=None,
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        reset_link = f"{os.getenv('FRONTEND_URL', 'http://localhost:3000')}/auth/reset-password?token={reset_request.id}&t={plaintext_token}"
+        send_password_reset_email(
+            to_email=user.email,
+            reset_link=reset_link,
+            user_name=user.name,
         )
 
-    return PasswordResetResponse(message='If an account exists with this email, a password reset link has been sent.')
+    return {'message': 'If an account exists with this email, a password reset link has been sent.'}
 
 
 @router.post(
     '/password/reset/confirm',
-    response_model=PasswordResetResponse,
+    response_model=None,
     responses={
         400: {'model': ErrorResponse, 'description': 'Invalid or expired token'},
     },
 )
-async def confirm_password_reset(request: PasswordResetConfirmRequest) -> PasswordResetResponse:
+async def confirm_password_reset(request: PasswordResetConfirmRequest) -> dict:
     """Confirm password reset with token and set new password."""
-    reset_token = await get_password_reset_token(request.token)
-    if reset_token is None or not reset_token.is_valid():
+    reset_request = await get_password_reset_request_by_id(request.token)
+    if reset_request is None or not reset_request.is_valid():
         raise HTTPException(status_code=400, detail='Invalid or expired reset token')
 
-    user = reset_token.user
-    await update_user_password(user, request.new_password)
-    await mark_password_reset_token_used(reset_token)
+    if not reset_request.verify_token(request.plaintext_token):
+        raise HTTPException(status_code=400, detail='Invalid reset token')
 
-    return PasswordResetResponse(message='Password has been reset successfully')
+    user = reset_request.user
+    await update_user_password(user, request.new_password)
+    await mark_password_reset_request_used(reset_request)
+
+    return {'message': 'Password has been reset successfully'}
 
 
 @router.post(
@@ -439,3 +524,79 @@ async def change_password(
     await revoke_all_user_refresh_tokens(user)
 
     return PasswordChangeResponse(message='Password changed successfully')
+
+
+@router.post(
+    '/email/verify',
+    response_model=None,
+    responses={
+        400: {'model': ErrorResponse, 'description': 'Invalid or expired token'},
+    },
+)
+async def verify_email(request: EmailVerifyRequest) -> dict:
+    """Verify email address with token."""
+    verification = await get_email_verification_by_id(request.token)
+    if verification is None or not verification.is_valid():
+        raise HTTPException(status_code=400, detail='Invalid or expired verification token')
+
+    if not verification.verify_token(request.plaintext_token):
+        raise HTTPException(status_code=400, detail='Invalid verification token')
+
+    user = verification.user
+    await update_user_email_verified(user, True)
+    await mark_email_verification_verified(verification)
+
+    return {
+        'message': 'Email verified successfully',
+        'detail': 'Your email address has been confirmed',
+    }
+
+
+@router.post(
+    '/email/verification/resend',
+    responses={
+        400: {'model': ErrorResponse, 'description': 'Email already verified'},
+        401: {'model': ErrorResponse, 'description': 'Authentication required'},
+    },
+)
+async def resend_verification_email(req: Request, user: User = Depends(get_current_user)) -> dict:
+    """Resend verification email to authenticated user."""
+    if user.email_verified:
+        raise HTTPException(status_code=400, detail='Email is already verified')
+
+    ip_address = get_client_ip(req)
+    user_agent = req.headers.get('User-Agent', '')
+    verification, plaintext_token = await create_email_verification(
+        user=user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    verification_link = f"{os.getenv('FRONTEND_URL', 'http://localhost:3000')}/auth/verify-email?token={verification.id}&t={plaintext_token}"
+    send_email_verification_email(
+        to_email=user.email,
+        verification_link=verification_link,
+        user_name=user.name,
+    )
+
+    return {
+        'message': 'Verification email sent',
+        'detail': 'Please check your email for the verification link',
+        'email': user.email,
+    }
+
+
+@router.get(
+    '/email/status',
+    responses={
+        401: {'model': ErrorResponse, 'description': 'Authentication required'},
+    },
+)
+async def get_email_verification_status(user: User = Depends(get_current_user)) -> dict:
+    """Get email verification status for authenticated user."""
+    return {
+        'email': user.email,
+        'is_verified': user.email_verified,
+        'verified_at': user.email_verified_at.isoformat() if user.email_verified_at else None,
+        'pending_verification': False,
+        'verification_sent_at': None,
+    }

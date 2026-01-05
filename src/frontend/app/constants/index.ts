@@ -15,9 +15,15 @@ export const API_ENDPOINTS = {
     REFRESH: '/auth/refresh',
     LOGOUT: '/auth/logout',
     ME: '/auth/me',
-    PASSWORD_RESET: '/auth/password/reset',
+    PASSWORD_RESET_REQUEST: '/auth/password/reset',
     PASSWORD_RESET_CONFIRM: '/auth/password/reset/confirm',
     PASSWORD_CHANGE: '/auth/password/change',
+    EMAIL_VERIFY: '/auth/email/verify',
+    EMAIL_VERIFICATION_RESEND: '/auth/email/verification/resend',
+    EMAIL_STATUS: '/auth/email/status',
+    USERS_ME_PROFILE: '/users/me/profile',
+    USERS_ME_EMAIL: '/users/me/email',
+    USERS_ME_PASSWORD: '/users/me/password',
   } as const,
 
   // User endpoints
@@ -29,10 +35,15 @@ export const API_ENDPOINTS = {
 export const NAVIGATION_ROUTES = {
   HOME: '/',
   LOGIN: '/login',
+  REGISTER: '/register',
   DASHBOARD: '/dashboard',
   SETTINGS: '/settings',
   USERS: '/users',
   PROFILE: '/profile',
+  FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
+  VERIFY_EMAIL: '/verify-email',
+  VERIFICATION_SENT: '/verification-sent',
 } as const
 
 // Feature Flags (Future phases)

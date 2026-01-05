@@ -53,9 +53,9 @@
 - Mailpit integration for dev email testing
 - Password hashing with bcrypt
 
-## Phase 4: Frontend Foundation (P1 - Critical)
+## [Done] Phase 4: Frontend Foundation (P1 - Critical)
 
-### Feature 4.1: Nuxt Project Setup
+### [Done] Feature 4.1: Nuxt Project Setup
 
 - Nuxt 4.x initialization in src/frontend/
 - TypeScript strictest configuration
@@ -64,7 +64,7 @@
 - Default layout
 - Nuxt UI integration
 
-### Feature 4.2: Frontend State & API Layer
+### [Done] Feature 4.2: Frontend State & API Layer
 
 - Pinia stores setup (auth, UI)
 - API composables structure (composables/api/)

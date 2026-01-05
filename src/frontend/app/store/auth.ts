@@ -1,10 +1,12 @@
 // ============================================================================
 // Authentication Store for PyNuxtBase
-// Pinia store for managing authentication state
+// Pinia store for managing authentication state with session persistence
 // ============================================================================
 
 import { defineStore } from 'pinia'
 import type { User, AuthState, LoginCredentials, RegisterData } from '~/types'
+
+const AUTH_CHANNEL = 'pynuxtbase-auth'
 
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
@@ -47,6 +49,8 @@ export const useAuthStore = defineStore('auth', {
 
         if (process.client) {
           document.cookie = `refresh_token=${response.refresh_token}; path=/; HttpOnly; SameSite=Lax; max-age=604800`
+          localStorage.setItem('auth_token', response.access_token)
+          this.broadcastAuthChange('login')
         }
 
         return true
@@ -88,6 +92,9 @@ export const useAuthStore = defineStore('auth', {
         console.error('Logout error:', error)
       } finally {
         this.clearAuth()
+        if (process.client) {
+          this.broadcastAuthChange('logout')
+        }
       }
     },
 
@@ -101,6 +108,9 @@ export const useAuthStore = defineStore('auth', {
         })
 
         this.accessToken = response.access_token
+        if (process.client) {
+          localStorage.setItem('auth_token', response.access_token)
+        }
         return true
       } catch (error) {
         console.error('Token refresh failed:', error)
@@ -134,22 +144,86 @@ export const useAuthStore = defineStore('auth', {
 
       if (process.client) {
         document.cookie = 'refresh_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+        localStorage.removeItem('auth_token')
       }
     },
 
-    initializeAuth(): void {
-      if (process.client) {
-        const cookieToken = document.cookie
-          .split('; ')
-          .find(row => row.startsWith('refresh_token='))
-          ?.split('=')[1]
+    async initializeAuth(): Promise<void> {
+      if (!process.client) return
 
-        if (cookieToken) {
-          this.refreshToken = cookieToken
-          this.refreshAccessToken().then(() => {
-            this.fetchCurrentUser()
-          })
+      const cookieToken = document.cookie
+        .split('; ')
+        .find(row => row.startsWith('refresh_token='))
+        ?.split('=')[1]
+
+      if (cookieToken) {
+        this.refreshToken = cookieToken
+        this.isLoading = true
+        try {
+          const success = await this.refreshAccessToken()
+          if (success) {
+            await this.fetchCurrentUser()
+          } else {
+            this.clearAuth()
+          }
+        } catch {
+          this.clearAuth()
+        } finally {
+          this.isLoading = false
         }
+      }
+
+      this.setupCrossTabSync()
+    },
+
+    setupCrossTabSync(): void {
+      if (!process.client) return
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === 'auth_token' && event.newValue === null) {
+          this.clearAuth()
+        }
+      })
+
+      const channel = new BroadcastChannel(AUTH_CHANNEL)
+      channel.addEventListener('message', (event) => {
+        if (event.data.type === 'logout') {
+          this.clearAuth()
+        } else if (event.data.type === 'login') {
+          if (!this.isAuthenticated) {
+            this.initializeAuth()
+          }
+        }
+      })
+    },
+
+    broadcastAuthChange(type: 'login' | 'logout'): void {
+      if (!process.client) return
+
+      const channel = new BroadcastChannel(AUTH_CHANNEL)
+      channel.postMessage({ type })
+
+      if (type === 'logout') {
+        localStorage.removeItem('auth_token')
+      }
+    },
+
+    async handle401AndRetry<T>(request: () => Promise<T>): Promise<T> {
+      if (!this.isAuthenticated) {
+        throw new Error('Not authenticated')
+      }
+
+      try {
+        return await request()
+      } catch (error: unknown) {
+        const err = error as { status?: number }
+        if (err.status === 401 && this.refreshToken) {
+          const refreshed = await this.refreshAccessToken()
+          if (refreshed) {
+            return await request()
+          }
+        }
+        throw error
       }
     },
   },

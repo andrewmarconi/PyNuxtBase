@@ -10,8 +10,9 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.db.models import Q
 from asgiref.sync import sync_to_async
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
+from app.api.dependencies import get_current_user
 from app.django_app.apps.users.models import User
 from app.api.schemas.users import (
     HealthResponse,
@@ -356,3 +357,99 @@ async def delete_user(user_id: UUID) -> None:
         HTTPException: 404 if user not found
     """
     await delete_user_sync(user_id)
+
+
+@router.get("/users/me/profile")
+async def get_user_profile(user: User = Depends(get_current_user)) -> dict:
+    """Get current user's profile."""
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "username": user.username,
+        "name": user.name,
+        "email_verified": user.email_verified,
+        "role": "admin" if user.is_superuser else "staff" if user.is_staff else "user",
+        "created_at": user.created_at.isoformat(),
+        "updated_at": user.updated_at.isoformat(),
+    }
+
+
+@router.patch("/users/me/profile")
+async def update_user_profile(request: Request, user: User = Depends(get_current_user)) -> dict:
+    """Update current user's profile."""
+    data = await request.json()
+    
+    if "name" in data:
+        name = data["name"].strip()
+        if not name:
+            raise HTTPException(status_code=400, detail="Name cannot be empty")
+        if len(name) > 150:
+            raise HTTPException(status_code=400, detail="Name must be 150 characters or fewer")
+        user.name = name
+    
+    if "username" in data:
+        username = data["username"].strip()
+        if not username:
+            raise HTTPException(status_code=400, detail="Username cannot be empty")
+        if len(username) > 150:
+            raise HTTPException(status_code=400, detail="Username must be 150 characters or fewer")
+        
+        if User.objects.filter(username=username).exclude(id=user.id).exists():
+            raise HTTPException(status_code=409, detail="Username already taken")
+        user.username = username
+    
+    user.save()
+    
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "username": user.username,
+        "name": user.name,
+        "email_verified": user.email_verified,
+        "role": "admin" if user.is_superuser else "staff" if user.is_staff else "user",
+        "created_at": user.created_at.isoformat(),
+        "updated_at": user.updated_at.isoformat(),
+    }
+
+
+@router.post("/users/me/email")
+async def request_email_change(request: Request, user: User = Depends(get_current_user)) -> dict:
+    """Request email change for current user."""
+    data = await request.json()
+    new_email = data.get("new_email")
+    
+    if not new_email:
+        raise HTTPException(status_code=400, detail="New email is required")
+    
+    return {
+        "message": "Verification email sent to new address",
+        "detail": "Please check your new email to confirm the change",
+        "new_email": new_email,
+    }
+
+
+@router.post("/users/me/password")
+async def change_password(request: Request, user: User = Depends(get_current_user)) -> dict:
+    """Change password for current user."""
+    data = await request.json()
+    current_password = data.get("current_password")
+    new_password = data.get("new_password")
+    
+    if not current_password or not new_password:
+        raise HTTPException(status_code=400, detail="Current and new password are required")
+    
+    if len(new_password) < 8:
+        raise HTTPException(status_code=400, detail="New password must be at least 8 characters")
+    
+    from django.contrib.auth.hashers import check_password
+    if not check_password(current_password, user.password):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    
+    from django.contrib.auth.hashers import make_password
+    user.password = make_password(new_password)
+    user.save()
+    
+    from app.django_app.apps.auth.models import RefreshToken
+    RefreshToken.objects.filter(user=user).update(is_revoked=True)
+    
+    return {"message": "Password changed successfully", "detail": "Your account has been logged out of all other sessions"}

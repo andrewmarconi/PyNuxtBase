@@ -13,6 +13,7 @@ export default defineNuxtRouteMiddleware((to) => {
   const requiresAuth = protectedRoutes.some(route => to.path.startsWith(route))
 
   if (requiresAuth && !authStore.isAuthenticated) {
-    return navigateTo('/login')
+    const redirectUrl = to.fullPath !== '/' ? `?redirect=${encodeURIComponent(to.fullPath)}` : ''
+    return navigateTo(`/login${redirectUrl}`)
   }
 })

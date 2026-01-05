@@ -158,3 +158,61 @@ export interface FilterParams {
   isActive?: boolean
   role?: UserRole
 }
+
+// Email Verification Types
+export interface EmailVerification {
+  id: string
+  userId: string
+  email: string
+  isVerified: boolean
+  createdAt: string
+  expiresAt: string
+  verifiedAt: string | null
+}
+
+export interface EmailVerificationRequest {
+  email: string
+}
+
+export interface EmailVerificationConfirm {
+  token: string
+}
+
+export interface ResendVerificationRequest {
+  email: string
+}
+
+// Password Reset Types
+export interface PasswordResetRequest {
+  email: string
+}
+
+export interface PasswordResetConfirm {
+  token: string
+  newPassword: string
+}
+
+export interface PasswordResetResponse {
+  message: string
+  expiresAt: string
+}
+
+// Account Settings Types
+export interface ProfileUpdate {
+  name: string
+  username: string
+}
+
+export interface EmailChangeRequest {
+  newEmail: string
+}
+
+export interface PasswordChangeRequest {
+  currentPassword: string
+  newPassword: string
+}
+
+export interface AccountSettingsResponse {
+  user: User
+  emailVerified: boolean
+}

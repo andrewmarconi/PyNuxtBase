@@ -98,7 +98,8 @@ class PasswordResetRequest(BaseModel):
 class PasswordResetConfirmRequest(BaseModel):
     """Schema for password reset confirmation (with token)."""
 
-    token: str = Field(..., description="Password reset token")
+    token: str = Field(..., description="Password reset request ID")
+    plaintext_token: str = Field(..., description="Password reset plaintext token")
     new_password: str = Field(..., min_length=8, description="New password")
 
 
@@ -131,3 +132,17 @@ class ValidationErrorResponse(BaseModel):
     """Schema for validation error responses."""
 
     detail: list[dict] = Field(..., description="List of validation errors")
+
+
+class EmailVerifyRequest(BaseModel):
+    """Schema for email verification request."""
+
+    token: str = Field(..., description="Email verification request ID")
+    plaintext_token: str = Field(..., description="Email verification plaintext token")
+
+
+class EmailVerifyResponse(BaseModel):
+    """Schema for email verification response."""
+
+    message: str = Field(..., description="Response message")
+    detail: str = Field(..., description="Detailed message")

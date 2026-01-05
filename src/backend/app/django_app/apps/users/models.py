@@ -2,6 +2,7 @@
 User model for PyNuxtBase with UUID primary key and RBAC support.
 """
 import uuid
+from datetime import datetime
 from typing import Literal
 
 from django.contrib.auth.models import AbstractUser
@@ -59,6 +60,20 @@ class User(AbstractUser):  # type: ignore
         help_text=_("URL to user avatar image")
     )
 
+    # Email verification fields
+    email_verified = models.BooleanField(
+        _("email verified"),
+        default=False,
+        help_text=_("Whether the user's email address has been verified")
+    )
+
+    email_verified_at = models.DateTimeField(
+        _("email verified at"),
+        blank=True,
+        null=True,
+        help_text=_("When the user's email address was verified")
+    )
+
     # Timestamps (auto-managed)
     created_at = models.DateTimeField(
         _("created at"),
@@ -79,10 +94,10 @@ class User(AbstractUser):  # type: ignore
     # - last_login: Timestamp (most recent login)
 
     # Remove unused AbstractUser fields
-    first_name = None  # type: ignore  # We use 'name' instead
-    last_name = None   # type: ignore  # We use 'name' instead
+    first_name = None
+    last_name = None
 
-    class Meta:  # type: ignore
+    class Meta:
         db_table = 'users'
         verbose_name = _("user")
         verbose_name_plural = _("users")
@@ -90,6 +105,7 @@ class User(AbstractUser):  # type: ignore
         indexes = [
             models.Index(fields=['email']),
             models.Index(fields=['is_active']),
+            models.Index(fields=['email_verified']),
             models.Index(fields=['-created_at']),
         ]
 

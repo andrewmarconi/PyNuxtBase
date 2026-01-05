@@ -1,11 +1,16 @@
 <script setup lang="ts">
+definePageMeta({
+  middleware: ['guest']
+})
+
 import { ref, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '~/store/auth'
 import { useNotifications } from '~/composables/useNotifications'
 import { useFormPreservation } from '~/composables/useFormPreservation'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const notifications = useNotifications()
 
@@ -79,6 +84,14 @@ function validateForm(): boolean {
   return isValid
 }
 
+function getRedirectUrl(): string {
+  const redirectParam = route.query.redirect as string | undefined
+  if (redirectParam && redirectParam.startsWith('/') && !redirectParam.includes('://')) {
+    return decodeURIComponent(redirectParam)
+  }
+  return '/dashboard'
+}
+
 async function handleSubmit(): Promise<void> {
   if (!validateForm()) {
     return
@@ -95,7 +108,7 @@ async function handleSubmit(): Promise<void> {
     if (success) {
       clearFormData()
       notifications.success('Welcome back!')
-      router.push('/dashboard')
+      router.push(getRedirectUrl())
     } else {
       notifications.error('Invalid email or password')
     }
