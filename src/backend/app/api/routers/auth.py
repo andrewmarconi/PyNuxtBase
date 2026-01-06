@@ -57,7 +57,7 @@ from app.django_app.apps.auth.models import (
 from app.django_app.apps.users.models import User
 
 
-router = APIRouter(prefix='/api/v1/auth', tags=['Authentication'])
+router = APIRouter(prefix='/v1/auth', tags=['Authentication'])
 
 
 def get_client_ip(request: Request) -> str:

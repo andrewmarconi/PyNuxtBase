@@ -22,7 +22,7 @@ from app.api.schemas.users import (
     UserUpdate,
 )
 
-router = APIRouter(prefix="/api/v1", tags=["users"])
+router = APIRouter(prefix="/v1", tags=["users"])
 
 
 @router.get("/health", response_model=HealthResponse)

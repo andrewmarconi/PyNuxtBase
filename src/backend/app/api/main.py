@@ -5,9 +5,7 @@ import logging
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from starlette.middleware.wsgi import WSGIMiddleware
 from app.api.routers import auth, users
-from app.django_app.wsgi import application as django_app
 
 # Configure logging
 logging.basicConfig(
@@ -38,9 +36,6 @@ app.add_middleware(
 # Include API routers
 app.include_router(users.router)
 app.include_router(auth.router)
-
-# Mount Django admin at /cp prefix
-app.mount("/cp", WSGIMiddleware(django_app))
 
 
 @app.middleware("http")
