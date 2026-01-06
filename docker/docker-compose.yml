@@ -1,9 +1,9 @@
-version: '3.9'
+name: pyNuxtBase
 
 services:
   postgres:
     image: postgres:17
-    container_name: pynuxtbase-postgres
+    container_name: pyNuxtBase-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-pynuxtbase}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev_password_change_in_production}
@@ -14,7 +14,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pynuxtbase}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pynuxtbase}" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,8 +36,8 @@ services:
     image: axllent/mailpit:latest
     container_name: pynuxtbase-mailpit
     ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # Web UI
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
