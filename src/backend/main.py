@@ -39,7 +39,7 @@ def read_index(request):
 # Create main app with proper routing order
 routes = [
     Mount('/api', fastapi_app),
-    Mount('/app/cp', WSGIMiddleware(django_app)),
+    Mount('/app', WSGIMiddleware(django_app)),
     Mount('/app/static', StaticFiles(directory=staticfiles_path)) if os.path.exists(staticfiles_path) else None,
     Mount('/app/media', StaticFiles(directory=media_path)) if os.path.exists(media_path) else None,
     Route('/', read_index),

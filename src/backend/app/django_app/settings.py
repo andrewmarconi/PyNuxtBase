@@ -73,7 +73,7 @@ TEMPLATES = [
 ]
 
 # Static files
-STATIC_URL = '/static/'
+STATIC_URL = '/app/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Primary key configuration
