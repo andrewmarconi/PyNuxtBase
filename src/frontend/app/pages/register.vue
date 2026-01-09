@@ -175,15 +175,20 @@ function goToLogin(): void {
             :error="errors.name"
           />
 
-          <UiInput
-            v-model="formData.password"
-            label="Password"
-            type="password"
-            placeholder="Create a password"
-            autocomplete="new-password"
-            required
-            :error="errors.password"
-          />
+          <div>
+            <UiInput
+              v-model="formData.password"
+              label="Password"
+              type="password"
+              placeholder="Create a password"
+              autocomplete="new-password"
+              required
+              :error="errors.password"
+            />
+            <div class="mt-2">
+              <PasswordStrengthIndicator :password="formData.password" />
+            </div>
+          </div>
 
           <UiInput
             v-model="formData.confirmPassword"

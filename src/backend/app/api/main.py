@@ -19,9 +19,9 @@ app = FastAPI(
     title="PyNuxtBase API",
     description="Backend API for PyNuxtBase with Django ORM integration",
     version="1.0.0",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
 )
 
 # Configure CORS

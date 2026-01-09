@@ -95,15 +95,20 @@ function goToForgotPassword(): void {
         </div>
 
         <form v-else @submit.prevent="handleSubmit" class="space-y-6" aria-label="Password reset confirmation form">
-          <UiInput
-            v-model="newPassword"
-            label="New Password"
-            type="password"
-            placeholder="Enter new password"
-            autocomplete="new-password"
-            required
-            :error="newPasswordError"
-          />
+          <div>
+            <UiInput
+              v-model="newPassword"
+              label="New Password"
+              type="password"
+              placeholder="Enter new password"
+              autocomplete="new-password"
+              required
+              :error="newPasswordError"
+            />
+            <div class="mt-2">
+              <PasswordStrengthIndicator :password="newPassword" />
+            </div>
+          </div>
 
           <UiInput
             v-model="confirmPassword"

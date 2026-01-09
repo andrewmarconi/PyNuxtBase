@@ -417,10 +417,58 @@ async def request_email_change(request: Request, user: User = Depends(get_curren
     """Request email change for current user."""
     data = await request.json()
     new_email = data.get("new_email")
-    
+
     if not new_email:
         raise HTTPException(status_code=400, detail="New email is required")
-    
+
+    # Validate email format
+    import re
+    email_regex = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+    if not re.match(email_regex, new_email):
+        raise HTTPException(status_code=400, detail="Invalid email format")
+
+    # Check if new email is same as current
+    if new_email.lower() == user.email.lower():
+        raise HTTPException(status_code=400, detail="New email is the same as current email")
+
+    # Check if email is already in use by another user
+    @sync_to_async
+    def check_email_exists(email: str) -> bool:
+        return User.objects.filter(email__iexact=email).exclude(id=user.id).exists()
+
+    if await check_email_exists(new_email):
+        raise HTTPException(status_code=400, detail="Email is already in use")
+
+    # Create email verification for new email
+    from app.django_app.apps.auth.models import EmailVerification
+    from app.api.services.email_service import send_email_verification_email
+
+    @sync_to_async
+    def create_verification():
+        verification, token = EmailVerification.create_for_user(
+            user=user,
+            email=new_email,
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("User-Agent", "")
+        )
+        return verification, token
+
+    verification, token = await create_verification()
+
+    # Build verification link
+    frontend_url = "http://localhost:3000"  # TODO: Get from settings
+    verification_link = f"{frontend_url}/auth/verify-email?token={token}&email_change=true"
+
+    # Send verification email to NEW email address
+    email_sent = send_email_verification_email(
+        to_email=new_email,
+        verification_link=verification_link,
+        user_name=user.name
+    )
+
+    if not email_sent:
+        raise HTTPException(status_code=500, detail="Failed to send verification email")
+
     return {
         "message": "Verification email sent to new address",
         "detail": "Please check your new email to confirm the change",

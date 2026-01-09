@@ -4,6 +4,7 @@
  */
 
 @import "tailwindcss";
+@import "@nuxt/ui";
 
 /* ============================================================================
    Design Tokens - CSS Custom Properties

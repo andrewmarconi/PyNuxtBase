@@ -10,12 +10,14 @@ definePageMeta({
 })
 
 const authStore = useAuthStore()
-const { isLoading, error, profile, fetchProfile, updateProfile, changePassword, clearState } = useAccountSettings()
+const { isLoading, error, profile, fetchProfile, updateProfile, changePassword, requestEmailChange, clearState } = useAccountSettings()
 const notifications = useNotifications()
 
 const activeTab = ref<'profile' | 'security'>('profile')
 const isSaving = ref(false)
 const isChangingPassword = ref(false)
+const isChangingEmail = ref(false)
+const showEmailChangeForm = ref(false)
 
 const profileForm = ref({
   name: '',
@@ -23,6 +25,13 @@ const profileForm = ref({
 })
 
 const profileErrors = ref<Record<string, string>>({})
+
+const emailChangeForm = ref({
+  newEmail: '',
+  confirmEmail: '',
+})
+
+const emailChangeErrors = ref<Record<string, string>>({})
 
 const passwordForm = ref({
   currentPassword: '',
@@ -148,6 +157,57 @@ async function handleChangePassword(): Promise<void> {
 function resendVerificationEmail(): void {
   notifications.info('Verification email sent. Please check your inbox.')
 }
+
+function toggleEmailChangeForm(): void {
+  showEmailChangeForm.value = !showEmailChangeForm.value
+  emailChangeForm.value = { newEmail: '', confirmEmail: '' }
+  emailChangeErrors.value = {}
+}
+
+function validateEmailChangeForm(): boolean {
+  emailChangeErrors.value = {}
+  let isValid = true
+
+  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
+  if (!emailChangeForm.value.newEmail.trim()) {
+    emailChangeErrors.value.newEmail = 'New email is required'
+    isValid = false
+  } else if (!emailRegex.test(emailChangeForm.value.newEmail)) {
+    emailChangeErrors.value.newEmail = 'Please enter a valid email address'
+    isValid = false
+  } else if (emailChangeForm.value.newEmail.toLowerCase() === profile.value?.email.toLowerCase()) {
+    emailChangeErrors.value.newEmail = 'New email is the same as current email'
+    isValid = false
+  }
+
+  if (emailChangeForm.value.newEmail !== emailChangeForm.value.confirmEmail) {
+    emailChangeErrors.value.confirmEmail = 'Email addresses do not match'
+    isValid = false
+  }
+
+  return isValid
+}
+
+async function handleEmailChange(): Promise<void> {
+  if (!validateEmailChangeForm()) {
+    return
+  }
+
+  isChangingEmail.value = true
+  clearState()
+
+  const success = await requestEmailChange(emailChangeForm.value.newEmail)
+
+  isChangingEmail.value = false
+
+  if (success) {
+    notifications.success(`Verification email sent to ${emailChangeForm.value.newEmail}. Please check your inbox to confirm the change.`)
+    showEmailChangeForm.value = false
+    emailChangeForm.value = { newEmail: '', confirmEmail: '' }
+  } else {
+    notifications.error(error.value || 'Failed to request email change')
+  }
+}
 </script>
 
 <template>
@@ -200,7 +260,7 @@ function resendVerificationEmail(): void {
                   type="email"
                   :value="profile?.email || ''"
                   disabled
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+                  class="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
                 />
                 <span
                   v-if="isEmailVerified"
@@ -215,16 +275,72 @@ function resendVerificationEmail(): void {
                   Unverified
                 </span>
               </div>
-              <p v-if="!isEmailVerified" class="mt-1 text-sm text-amber-600">
-                Your email is not verified.
+              <div class="mt-2 flex gap-2">
                 <button
+                  v-if="!isEmailVerified"
                   type="button"
-                  class="text-primary-600 hover:text-primary-700 font-medium"
+                  class="text-sm text-primary-600 hover:text-primary-700 font-medium"
                   @click="resendVerificationEmail"
                 >
                   Resend verification email
                 </button>
-              </p>
+                <button
+                  type="button"
+                  class="text-sm text-primary-600 hover:text-primary-700 font-medium"
+                  @click="toggleEmailChangeForm"
+                >
+                  {{ showEmailChangeForm ? 'Cancel' : 'Change email' }}
+                </button>
+              </div>
+
+              <!-- Email Change Form -->
+              <div v-if="showEmailChangeForm" class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-4">
+                <h4 class="text-sm font-medium text-gray-900">Change Email Address</h4>
+                <p class="text-sm text-gray-600">
+                  We'll send a verification email to your new address. You'll need to verify it before the change takes effect.
+                </p>
+                <div>
+                  <label for="newEmail" class="block text-sm font-medium text-gray-700 mb-1">
+                    New Email
+                  </label>
+                  <UiInput
+                    id="newEmail"
+                    v-model="emailChangeForm.newEmail"
+                    type="email"
+                    placeholder="Enter new email"
+                    :error="emailChangeErrors.newEmail"
+                  />
+                </div>
+                <div>
+                  <label for="confirmEmail" class="block text-sm font-medium text-gray-700 mb-1">
+                    Confirm New Email
+                  </label>
+                  <UiInput
+                    id="confirmEmail"
+                    v-model="emailChangeForm.confirmEmail"
+                    type="email"
+                    placeholder="Confirm new email"
+                    :error="emailChangeErrors.confirmEmail"
+                  />
+                </div>
+                <div class="flex gap-2">
+                  <UiButton
+                    type="button"
+                    variant="secondary"
+                    @click="toggleEmailChangeForm"
+                  >
+                    Cancel
+                  </UiButton>
+                  <UiButton
+                    type="button"
+                    :loading="isChangingEmail"
+                    :disabled="isChangingEmail"
+                    @click="handleEmailChange"
+                  >
+                    Send Verification Email
+                  </UiButton>
+                </div>
+              </div>
             </div>
 
             <div>
@@ -296,6 +412,9 @@ function resendVerificationEmail(): void {
                 placeholder="Enter new password"
                 :error="passwordErrors.newPassword"
               />
+              <div class="mt-2">
+                <PasswordStrengthIndicator :password="passwordForm.newPassword" />
+              </div>
               <p class="mt-1 text-sm text-gray-500">
                 Must be at least {{ VALIDATION_RULES.PASSWORD_MIN_LENGTH }} characters
               </p>

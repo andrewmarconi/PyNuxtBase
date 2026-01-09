@@ -81,7 +81,7 @@ const features = [
             Go to Dashboard
           </UiButton>
           <a
-            href="https://github.com"
+            href="https://github.com/andrewmarconi/pynuxtbase"
             target="_blank"
             rel="noopener"
             class="btn btn-secondary text-lg px-8 py-3"

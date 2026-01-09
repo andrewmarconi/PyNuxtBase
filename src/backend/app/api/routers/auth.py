@@ -543,13 +543,39 @@ async def verify_email(request: EmailVerifyRequest) -> dict:
         raise HTTPException(status_code=400, detail='Invalid verification token')
 
     user = verification.user
-    await update_user_email_verified(user, True)
-    await mark_email_verification_verified(verification)
 
-    return {
-        'message': 'Email verified successfully',
-        'detail': 'Your email address has been confirmed',
-    }
+    # Check if this is an email change verification
+    is_email_change = verification.email.lower() != user.email.lower()
+
+    if is_email_change:
+        # Update user's email to the new verified email
+        @sync_to_async
+        def update_user_email():
+            # Check if new email is already in use by another user
+            if User.objects.filter(email__iexact=verification.email).exclude(id=user.id).exists():
+                raise HTTPException(status_code=400, detail='Email is already in use by another user')
+
+            user.email = verification.email
+            user.email_verified = True
+            user.email_verified_at = datetime.now(timezone.utc)
+            user.save()
+
+        await update_user_email()
+        await mark_email_verification_verified(verification)
+
+        return {
+            'message': 'Email changed successfully',
+            'detail': f'Your email has been updated to {verification.email}',
+        }
+    else:
+        # Regular email verification
+        await update_user_email_verified(user, True)
+        await mark_email_verification_verified(verification)
+
+        return {
+            'message': 'Email verified successfully',
+            'detail': 'Your email address has been confirmed',
+        }
 
 
 @router.post(
