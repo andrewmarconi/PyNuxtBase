@@ -1,6 +1,10 @@
 # PyNuxtBase
 
-A modern, full-stack web application foundation built with **Nuxt 4**, **FastAPI**, and **Django ORM**, following strict architectural principles and best practices.
+An opinionated, modern, full-stack web application foundation built with **Nuxt 4**, **FastAPI**, and **Django ORM**, following strict architectural principles and best practices.
+
+## Status
+
+This is ALPHA SOFTWARE and is under heavy development and design. It is not ready for production use.
 
 ## Overview
 
